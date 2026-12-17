@@ -38,6 +38,7 @@ import javax.servlet.http.HttpServletRequest;
 import com.teragrep.zep_01.interpreter.*;
 import com.teragrep.zep_01.notebook.repo.Revision;
 import com.teragrep.zep_01.socket.fakes.FilteringFakeNotebookSocket;
+import com.teragrep.zep_01.ticket.TicketContainer;
 import jakarta.json.Json;
 import org.apache.thrift.TException;
 import com.teragrep.zep_01.conf.ZeppelinConfiguration;
@@ -1257,6 +1258,51 @@ public class NotebookServerTest extends AbstractTestRestApi {
       }
     }
     Assertions.assertEquals(expected,paragraph.getReturn().message().get(0).getData());
+  }
+
+
+  // When requesting a list of notes, a NOTES_INFO message should be received normally
+  @Test
+  public void testNotesInfoMessages(){
+    final Set<Message.OP> filteredOps = new HashSet<>();
+    filteredOps.add(OP.NOTES_INFO);
+    final FilteringFakeNotebookSocket alice = new FilteringFakeNotebookSocket(filteredOps);
+    notebookServer.onOpen(alice);
+    notebookServer.onMessage(alice, new Message(OP.LIST_NOTES).toJson());
+
+    Assertions.assertEquals(1,alice.sentMessages().size());
+    Assertions.assertEquals(OP.NOTES_INFO,alice.sentMessages().get(0).op);
+  }
+
+  // When renaming a notebook, NOTES_INFO messages should not be sent, as they clear the results from the UI.
+  // Updates to notebook names should be broadcast in separate NOTEBOOK_INDEX_LIST_UPDATE messages
+  @Test
+  public void testNotebookIndexListUpdateBroadcast(){
+    Note note = Assertions.assertDoesNotThrow(()->notebook.createNote("originalNote",AuthenticationInfo.ANONYMOUS));
+    String noteId = note.getId();
+    final Set<Message.OP> filteredOps = new HashSet<>();
+    filteredOps.add(OP.NOTEBOOK_INDEX_LIST_UPDATE);
+    filteredOps.add(OP.NOTES_INFO);
+    final FilteringFakeNotebookSocket alice = new FilteringFakeNotebookSocket(filteredOps);
+    final FilteringFakeNotebookSocket bob = new FilteringFakeNotebookSocket(filteredOps);
+    notebookServer.onOpen(alice);
+    notebookServer.onOpen(bob);
+
+    Message aliceGetNote = new Message(OP.GET_NOTE).put("id",noteId);
+    Message bobGetNote = new Message(OP.GET_NOTE).put("id",noteId);
+    aliceGetNote.principal = "alice";
+    bobGetNote.principal = "bob";
+    aliceGetNote.ticket = TicketContainer.instance.getTicketEntry("alice", Collections.singleton("admin")).getTicket();
+    bobGetNote.ticket = TicketContainer.instance.getTicketEntry("bob", Collections.singleton("admin")).getTicket();
+    notebookServer.onMessage(alice, aliceGetNote.toJson());
+    notebookServer.onMessage(bob, bobGetNote.toJson());
+
+    notebookServer.onMessage(alice, new Message(OP.NOTE_RENAME).put("id",noteId).put("name","renamedNote").toJson());
+    Assertions.assertEquals(1,alice.sentMessages().size());
+    Assertions.assertEquals(1,bob.sentMessages().size());
+    Assertions.assertEquals(OP.NOTEBOOK_INDEX_LIST_UPDATE,alice.sentMessages().get(0).op);
+    Assertions.assertEquals(OP.NOTEBOOK_INDEX_LIST_UPDATE,bob.sentMessages().get(0).op);
+
   }
 
   private WebSocketEndpoint createWebSocket() {

@@ -651,7 +651,7 @@ public class NotebookServer extends WebSocketServlet
           noteId -> authorizationService.isReader(noteId, userAndRoles));
 
       getConnectionManager().multicastToUser(user,
-        new Message(OP.NOTES_INFO).put("notes", notesInfo));
+        new Message(OP.NOTEBOOK_INDEX_LIST_UPDATE).put("notes", notesInfo));
     });
   }
 

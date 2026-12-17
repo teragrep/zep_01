@@ -130,6 +130,7 @@ public class Message implements JsonSerializable {
 
     NOTES_INFO,                   // [s-c] list of note infos
                                   // @param notes serialized List<NoteInfo> object
+    NOTEBOOK_INDEX_LIST_UPDATE,   // [s-c] identical content to NOTES_INFO, but is used when moving / renaming / deleting / creating notebooks.
 
     PARAGRAPH_REMOVE,
     PARAGRAPH_CLEAR_OUTPUT,       // [c-s] clear output of paragraph

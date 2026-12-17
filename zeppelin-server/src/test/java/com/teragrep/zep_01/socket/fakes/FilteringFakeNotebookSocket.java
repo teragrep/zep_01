@@ -5,6 +5,7 @@ import com.teragrep.zep_01.socket.*;
 
 import javax.servlet.http.HttpServletRequest;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Represents a single connection to a NotebookServer. Captures Messages that have a matchin OpCode to the given filter
@@ -15,10 +16,12 @@ public final class FilteringFakeNotebookSocket implements WebSocketEndpoint {
 
     private final List<Message> sentMessages;
     private final Set<Message.OP> filteredOps;
+    private final AtomicReference<Username> username;
 
     public FilteringFakeNotebookSocket(Set<Message.OP> filter) {
         this.sentMessages = new ArrayList<>();
         this.filteredOps = Collections.unmodifiableSet(new HashSet<>(filter));
+        this.username = new AtomicReference<>(new UsernameAnonymous());
     }
 
     @Override
@@ -31,12 +34,12 @@ public final class FilteringFakeNotebookSocket implements WebSocketEndpoint {
 
     @Override
     public Username username() {
-        return new UsernameAnonymous();
+        return username.get();
     }
 
     @Override
     public void rename(final Username username) {
-        //no-op
+        this.username.set(username);
     }
 
     @Override
